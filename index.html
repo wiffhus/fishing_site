@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>フィッシングサイト</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB 0%, #4682B4 100%);
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        #title {
+            text-align: center;
+            padding: 30px;
+            font-size: 60px;
+            color: #FFD700;
+            text-shadow: 3px 3px 0 #FF6B6B, 6px 6px 0 #4ECDC4;
+            font-weight: bold;
+            animation: titleBounce 2s ease-in-out infinite;
+        }
+        
+        @keyframes titleBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        #gameArea {
+            position: relative;
+            width: 100%;
+            height: calc(100vh - 150px);
+            overflow: hidden;
+        }
+        
+        .fish {
+            position: absolute;
+            font-size: 50px;
+            cursor: pointer;
+            transition: transform 0.3s;
+            user-select: none;
+        }
+        
+        .fish:hover {
+            transform: scale(1.2);
+        }
+        
+        #fishingLine {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 3px;
+            background: #8B4513;
+            transform-origin: top;
+            transition: height 0.5s ease-out;
+        }
+        
+        #hook {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 30px;
+            transition: top 0.5s ease-out;
+        }
+        
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+        }
+        
+        #fishButton {
+            padding: 20px 50px;
+            font-size: 24px;
+            background: linear-gradient(45deg, #FF6B6B, #FF8E53);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.3);
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        #fishButton:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 20px rgba(0,0,0,0.4);
+        }
+        
+        #fishButton:active {
+            transform: translateY(0);
+        }
+        
+        #fishButton:disabled {
+            background: #999;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        #score {
+            position: fixed;
+            top: 120px;
+            right: 30px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        
+        #message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px 50px;
+            border-radius: 20px;
+            font-size: 32px;
+            font-weight: bold;
+            color: #FF6B6B;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: none;
+            animation: messagePopup 0.5s ease-out;
+        }
+        
+        @keyframes messagePopup {
+            0% { transform: translate(-50%, -50%) scale(0); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+        
+        .bubble {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            animation: bubbleFloat 3s ease-in infinite;
+        }
+        
+        @keyframes bubbleFloat {
+            0% { transform: translateY(0) scale(0); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-100vh) scale(1); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="title">🎣 フィッシングサイト 🎣</div>
+    
+    <div id="score">
+        スコア: <span id="scoreValue">0</span>
+    </div>
+    
+    <div id="gameArea">
+        <div id="fishingLine"></div>
+        <div id="hook">🪝</div>
+    </div>
+    
+    <div id="controls">
+        <button id="fishButton">🎣 釣る！</button>
+    </div>
+    
+    <div id="message"></div>
+
+    <script>
+        const gameArea = document.getElementById('gameArea');
+        const fishButton = document.getElementById('fishButton');
+        const fishingLine = document.getElementById('fishingLine');
+        const hook = document.getElementById('hook');
+        const scoreValue = document.getElementById('scoreValue');
+        const message = document.getElementById('message');
+        
+        let score = 0;
+        let fishing = false;
+        let fishes = [];
+        
+        const fishEmojis = ['🐟', '🐠', '🐡', '🦈', '🐙', '🦑', '🦞', '🦀'];
+        
+        class Fish {
+            constructor() {
+                this.element = document.createElement('div');
+                this.element.className = 'fish';
+                this.element.textContent = fishEmojis[Math.floor(Math.random() * fishEmojis.length)];
+                this.x = Math.random() * (window.innerWidth - 100);
+                this.y = Math.random() * (gameArea.offsetHeight - 100) + 150;
+                this.speedX = (Math.random() - 0.5) * 4 + (Math.random() > 0.5 ? 2 : -2);
+                this.speedY = (Math.random() - 0.5) * 4 + (Math.random() > 0.5 ? 1.5 : -1.5);
+                this.element.style.left = this.x + 'px';
+                this.element.style.top = this.y + 'px';
+                this.changeDirectionTimer = 0;
+                gameArea.appendChild(this.element);
+            }
+            
+            move() {
+                // ランダムに方向転換
+                this.changeDirectionTimer++;
+                if (this.changeDirectionTimer > 60 + Math.random() * 60) {
+                    this.speedX += (Math.random() - 0.5) * 2;
+                    this.speedY += (Math.random() - 0.5) * 2;
+                    
+                    // スピードを制限
+                    const maxSpeed = 5;
+                    const minSpeed = 1.5;
+                    const currentSpeed = Math.sqrt(this.speedX * this.speedX + this.speedY * this.speedY);
+                    if (currentSpeed > maxSpeed) {
+                        this.speedX = (this.speedX / currentSpeed) * maxSpeed;
+                        this.speedY = (this.speedY / currentSpeed) * maxSpeed;
+                    } else if (currentSpeed < minSpeed) {
+                        this.speedX = (this.speedX / currentSpeed) * minSpeed;
+                        this.speedY = (this.speedY / currentSpeed) * minSpeed;
+                    }
+                    
+                    this.changeDirectionTimer = 0;
+                }
+                
+                this.x += this.speedX;
+                this.y += this.speedY;
+                
+                // 壁に当たったら跳ね返る
+                if (this.x <= 0 || this.x >= window.innerWidth - 50) {
+                    this.speedX *= -1;
+                    this.x = Math.max(0, Math.min(this.x, window.innerWidth - 50));
+                    this.element.style.transform = this.speedX > 0 ? 'scaleX(1)' : 'scaleX(-1)';
+                }
+                if (this.y <= 150 || this.y >= window.innerHeight - 150) {
+                    this.speedY *= -1;
+                    this.y = Math.max(150, Math.min(this.y, window.innerHeight - 150));
+                }
+                
+                this.element.style.left = this.x + 'px';
+                this.element.style.top = this.y + 'px';
+            }
+            
+            getMouthPosition() {
+                const rect = this.element.getBoundingClientRect();
+                return {
+                    x: rect.left + (this.speedX > 0 ? rect.width * 0.8 : rect.width * 0.2),
+                    y: rect.top + rect.height * 0.5
+                };
+            }
+            
+            remove() {
+                this.element.remove();
+            }
+        }
+        
+        function createFish() {
+            const fish = new Fish();
+            fishes.push(fish);
+        }
+        
+        for (let i = 0; i < 8; i++) {
+            createFish();
+        }
+        
+        function animate() {
+            fishes.forEach(fish => fish.move());
+            requestAnimationFrame(animate);
+        }
+        animate();
+        
+        function createBubbles() {
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            const size = Math.random() * 20 + 10;
+            bubble.style.width = size + 'px';
+            bubble.style.height = size + 'px';
+            bubble.style.left = Math.random() * window.innerWidth + 'px';
+            bubble.style.bottom = '0px';
+            bubble.style.animationDelay = Math.random() * 2 + 's';
+            gameArea.appendChild(bubble);
+            
+            setTimeout(() => bubble.remove(), 3000);
+        }
+        
+        setInterval(createBubbles, 500);
+        
+        fishButton.addEventListener('click', () => {
+            if (fishing) return;
+            fishing = true;
+            fishButton.disabled = true;
+            
+            const maxHeight = gameArea.offsetHeight;
+            fishingLine.style.height = maxHeight + 'px';
+            hook.style.top = maxHeight + 'px';
+            
+            setTimeout(() => {
+                checkCatch();
+                
+                setTimeout(() => {
+                    fishingLine.style.height = '0px';
+                    hook.style.top = '0px';
+                    fishing = false;
+                    fishButton.disabled = false;
+                }, 500);
+            }, 500);
+        });
+        
+        function checkCatch() {
+            const hookRect = hook.getBoundingClientRect();
+            const hookX = hookRect.left + hookRect.width / 2;
+            const hookY = hookRect.top + hookRect.height / 2;
+            
+            let caught = false;
+            let bestScore = 0;
+            let caughtFish = null;
+            
+            fishes.forEach(fish => {
+                const fishRect = fish.element.getBoundingClientRect();
+                const mouth = fish.getMouthPosition();
+                
+                if (hookX >= fishRect.left && hookX <= fishRect.right &&
+                    hookY >= fishRect.top && hookY <= fishRect.bottom) {
+                    
+                    const distance = Math.sqrt(
+                        Math.pow(hookX - mouth.x, 2) + 
+                        Math.pow(hookY - mouth.y, 2)
+                    );
+                    
+                    const maxDistance = 50;
+                    const points = Math.max(0, Math.floor(100 - (distance / maxDistance) * 100));
+                    
+                    if (points > bestScore) {
+                        bestScore = points;
+                        caughtFish = fish;
+                        caught = true;
+                    }
+                }
+            });
+            
+            if (caught && caughtFish) {
+                score += bestScore;
+                scoreValue.textContent = score;
+                
+                showMessage(`🎉 やったー！${bestScore}ポイント！`);
+                
+                fishes = fishes.filter(f => f !== caughtFish);
+                caughtFish.remove();
+                
+                setTimeout(() => createFish(), 1000);
+            } else {
+                showMessage('😢 残念！逃げられた...');
+            }
+        }
+        
+        function showMessage(text) {
+            message.textContent = text;
+            message.style.display = 'block';
+            setTimeout(() => {
+                message.style.display = 'none';
+            }, 1500);
+        }
+    </script>
+</body>
+</html>
