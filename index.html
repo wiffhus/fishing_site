@@ -317,18 +317,26 @@
             
             fishes.forEach(fish => {
                 const fishRect = fish.element.getBoundingClientRect();
+                const fishCenterX = fishRect.left + fishRect.width / 2;
+                const fishCenterY = fishRect.top + fishRect.height / 2;
                 const mouth = fish.getMouthPosition();
                 
-                if (hookX >= fishRect.left && hookX <= fishRect.right &&
-                    hookY >= fishRect.top && hookY <= fishRect.bottom) {
-                    
-                    const distance = Math.sqrt(
+                // 魚全体との距離をチェック（当たりやすく）
+                const distanceToFish = Math.sqrt(
+                    Math.pow(hookX - fishCenterX, 2) + 
+                    Math.pow(hookY - fishCenterY, 2)
+                );
+                
+                // 魚のサイズを考慮した当たり判定（半径40px以内）
+                if (distanceToFish < 60) {
+                    // 口との距離でポイント計算
+                    const distanceToMouth = Math.sqrt(
                         Math.pow(hookX - mouth.x, 2) + 
                         Math.pow(hookY - mouth.y, 2)
                     );
                     
-                    const maxDistance = 50;
-                    const points = Math.max(0, Math.floor(100 - (distance / maxDistance) * 100));
+                    // 口に近いほど高得点（0-100ポイント）
+                    const points = Math.max(20, Math.floor(100 - (distanceToMouth / 50) * 80));
                     
                     if (points > bestScore) {
                         bestScore = points;
